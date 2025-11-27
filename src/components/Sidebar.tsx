@@ -1,17 +1,16 @@
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { LayoutDashboard, FileText, Users, Database } from 'lucide-react';
 
-interface SidebarProps {
-  currentPage: string;
-  onNavigate: (page: string) => void;
-}
+const navItems = [
+  { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard, href: '/dashboard' },
+  { id: 'tests', label: 'تست‌ها', icon: FileText, href: '/dashboard/tests' },
+  { id: 'users', label: 'کاربران', icon: Users, href: '/dashboard/users' },
+  { id: 'raw-data', label: 'داده‌های خام', icon: Database, href: '/dashboard/raw-data' },
+];
 
-export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
-  const menuItems = [
-    { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
-    { id: 'tests', label: 'تست‌ها', icon: FileText },
-    { id: 'users', label: 'کاربران', icon: Users },
-    { id: 'raw-data', label: 'داده‌های خام', icon: Database },
-  ];
+export function Sidebar() {
+  const pathname = usePathname();
 
   return (
     <div className="w-64 bg-white border-l border-gray-200 flex flex-col">
@@ -22,16 +21,16 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
 
       <nav className="flex-1 p-4">
         <ul className="space-y-2">
-          {menuItems.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = currentPage === item.id || 
-              (item.id === 'tests' && currentPage === 'test-detail') ||
-              (item.id === 'users' && currentPage === 'user-detail');
-            
+            const isActive =
+              pathname === item.href ||
+              (item.href !== '/dashboard' && pathname.startsWith(item.href));
+
             return (
               <li key={item.id}>
-                <button
-                  onClick={() => onNavigate(item.id)}
+                <Link
+                  href={item.href}
                   className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                     isActive
                       ? 'bg-blue-50 text-blue-600'
@@ -40,7 +39,7 @@ export function Sidebar({ currentPage, onNavigate }: SidebarProps) {
                 >
                   <Icon className="w-5 h-5" />
                   <span>{item.label}</span>
-                </button>
+                </Link>
               </li>
             );
           })}

@@ -1,68 +1,94 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { OverviewResponse } from '@/types/overview';
+import { TestsDashboard } from '@/components/dashboard/tests/TestsDashboard';
+import { UsersDashboard } from '@/components/dashboard/users/UsersDashboard';
+import { RawDataView } from '@/components/dashboard/raw/RawDataView';
 import { Sidebar } from './components/Sidebar';
 import { FilterBar } from './components/FilterBar';
 import { Overview } from './components/Overview';
-import { Tests } from './components/Tests';
-import { TestDetail } from './components/TestDetail';
-import { Users } from './components/Users';
-import { UserDetail } from './components/UserDetail';
-import { RawData } from './components/RawData';
 
 export type DateRange = '7days' | '30days' | '90days' | 'custom';
 export type TestFilter = 'all' | 'mind-chatter' | 'anxiety' | 'depression';
 
-export default function App() {
-  const [currentPage, setCurrentPage] = useState<string>('overview');
-  const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+export default function App({ initialPage = 'overview' }: { initialPage?: string }) {
+  const [currentPage, setCurrentPage] = useState<string>(initialPage);
+  const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
   // Shared filters
   const [dateRange, setDateRange] = useState<DateRange>('30days');
   const [testFilter, setTestFilter] = useState<TestFilter>('all');
 
+  useEffect(() => {
+    async function loadOverview() {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const res = await fetch('/api/admin/tests/overview');
+
+        if (!res.ok) {
+          throw new Error(`Failed to load overview: ${res.status}`);
+        }
+
+        const json = (await res.json()) as OverviewResponse;
+        setOverview(json);
+      } catch (err) {
+        console.error('[App] Failed to load overview', err);
+        setError('خطا در دریافت داده‌های نمای کلی');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadOverview();
+  }, []);
+
+  const overviewContent = (() => {
+    if (isLoading) {
+      return (
+        <div className="p-4 text-sm text-muted-foreground">
+          در حال بارگذاری داده‌های تست‌ها...
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="p-4 text-sm text-red-500">
+          {error}
+        </div>
+      );
+    }
+
+    if (overview) {
+      return <Overview data={overview} />;
+    }
+
+    return (
+      <div className="p-4 text-sm text-muted-foreground">
+        هنوز داده‌ای برای نمایش وجود ندارد.
+      </div>
+    );
+  })();
+
   const renderPage = () => {
     if (currentPage === 'overview') {
-      return <Overview dateRange={dateRange} testFilter={testFilter} />;
+      return overviewContent;
     }
     if (currentPage === 'tests') {
-      return <Tests onSelectTest={(id) => {
-        setSelectedTestId(id);
-        setCurrentPage('test-detail');
-      }} dateRange={dateRange} />;
-    }
-    if (currentPage === 'test-detail' && selectedTestId) {
-      return <TestDetail 
-        testId={selectedTestId} 
-        onBack={() => setCurrentPage('tests')}
-        onViewUser={(userId) => {
-          setSelectedUserId(userId);
-          setCurrentPage('user-detail');
-        }}
-        dateRange={dateRange}
-      />;
+      return <TestsDashboard />;
     }
     if (currentPage === 'users') {
-      return <Users onSelectUser={(id) => {
-        setSelectedUserId(id);
-        setCurrentPage('user-detail');
-      }} dateRange={dateRange} />;
-    }
-    if (currentPage === 'user-detail' && selectedUserId) {
-      return <UserDetail 
-        userId={selectedUserId} 
-        onBack={() => setCurrentPage('users')}
-        onViewTest={(testId) => {
-          setSelectedTestId(testId);
-          setCurrentPage('test-detail');
-        }}
-      />;
+      return <UsersDashboard />;
     }
     if (currentPage === 'raw-data') {
-      return <RawData dateRange={dateRange} testFilter={testFilter} />;
+      return <RawDataView />;
     }
-    return <Overview dateRange={dateRange} testFilter={testFilter} />;
+    return overviewContent;
   };
 
   return (

@@ -1,35 +1,61 @@
+import { FileText, PieChart, TrendingUp, Users } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart as RePieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import type { OverviewResponse } from '@/types/overview';
 import { KPICard } from './KPICard';
-import { FileText, Users, TrendingUp, PieChart } from 'lucide-react';
-import { LineChart, Line, BarChart, Bar, PieChart as RePieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { tests, submissions, users, getTimeSeriesData, getTestDistribution } from '../data/mockData';
-import type { DateRange, TestFilter } from '../App';
 
-interface OverviewProps {
-  dateRange: DateRange;
-  testFilter: TestFilter;
-}
+type OverviewProps = {
+  data: OverviewResponse;
+};
 
-export function Overview({ dateRange, testFilter }: OverviewProps) {
-  const totalSubmissions = submissions.length;
-  const uniqueUsers = users.length;
-  const avgTestsPerUser = (totalSubmissions / uniqueUsers).toFixed(1);
-  
-  // Calculate level distribution
-  const levelCounts = { level1: 0, level2: 0, level3: 0 };
-  submissions.forEach((s) => {
-    if (s.level === 1) levelCounts.level1++;
-    if (s.level === 2) levelCounts.level2++;
-    if (s.level === 3) levelCounts.level3++;
-  });
-  
-  const timeSeriesData = getTimeSeriesData(dateRange);
-  const testDistributionData = getTestDistribution();
-  
+export function Overview({ data }: OverviewProps) {
+  const totalTests = data.totalTests;
+  const uniqueUsers = data.uniqueUsers;
+  const avgTestsPerUser = data.avgTestsPerUser.toFixed(1);
+
+  const levelCounts = data.levelDistribution.reduce(
+    (acc, item) => {
+      acc[item.category] = item.count;
+      return acc;
+    },
+    { low: 0, medium: 0, high: 0 } as Record<string, number>,
+  );
+
   const levelData = [
-    { name: 'سطح ۱ (پایین)', value: levelCounts.level1, color: '#10b981' },
-    { name: 'سطح ۲ (متوسط)', value: levelCounts.level2, color: '#f59e0b' },
-    { name: 'سطح ۳ (بالا)', value: levelCounts.level3, color: '#ef4444' },
+    { name: 'سطح ۱ (پایین)', value: levelCounts.low ?? 0, color: '#10b981' },
+    { name: 'سطح ۲ (متوسط)', value: levelCounts.medium ?? 0, color: '#f59e0b' },
+    { name: 'سطح ۳ (بالا)', value: levelCounts.high ?? 0, color: '#ef4444' },
   ];
+
+  const timeSeriesData = data.testsOverTime.map((item) => ({
+    date: item.day,
+    submissions: item.count,
+  }));
+
+  const testDistributionData = data.testTypeDistribution.map((item) => ({
+    name: item.title || item.slug,
+    value: item.count,
+  }));
+
+  const highPercentage =
+    totalTests > 0 ? Math.round(((levelCounts.high ?? 0) / totalTests) * 100) : 0;
+  const lowPercentage =
+    totalTests > 0 ? Math.round(((levelCounts.low ?? 0) / totalTests) * 100) : 0;
+  const mediumPercentage =
+    totalTests > 0 ? Math.round(((levelCounts.medium ?? 0) / totalTests) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -42,7 +68,7 @@ export function Overview({ dateRange, testFilter }: OverviewProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <KPICard
           title="تعداد کل تست‌های انجام شده"
-          value={totalSubmissions}
+          value={totalTests}
           icon={FileText}
           color="blue"
           trend={{ value: '+12% نسبت به ماه قبل', isPositive: true }}
@@ -62,10 +88,10 @@ export function Overview({ dateRange, testFilter }: OverviewProps) {
         />
         <KPICard
           title="توزیع سطوح"
-          value={`${Math.round((levelCounts.level3 / totalSubmissions) * 100)}% سطح بالا`}
+          value={`${highPercentage}% سطح بالا`}
           icon={PieChart}
           color="orange"
-          subtitle={`${Math.round((levelCounts.level1 / totalSubmissions) * 100)}% پایین، ${Math.round((levelCounts.level2 / totalSubmissions) * 100)}% متوسط`}
+          subtitle={`${lowPercentage}% پایین، ${mediumPercentage}% متوسط`}
         />
       </div>
 
@@ -132,21 +158,21 @@ export function Overview({ dateRange, testFilter }: OverviewProps) {
             <div className="flex items-center gap-3">
               <div className="w-4 h-4 bg-green-500 rounded"></div>
               <div>
-                <p className="text-gray-900">{levelCounts.level1} نفر</p>
+                <p className="text-gray-900">{levelCounts.low ?? 0} نفر</p>
                 <p className="text-gray-500 text-sm">سطح پایین</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <div className="w-4 h-4 bg-orange-500 rounded"></div>
               <div>
-                <p className="text-gray-900">{levelCounts.level2} نفر</p>
+                <p className="text-gray-900">{levelCounts.medium ?? 0} نفر</p>
                 <p className="text-gray-500 text-sm">سطح متوسط</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <div className="w-4 h-4 bg-red-500 rounded"></div>
               <div>
-                <p className="text-gray-900">{levelCounts.level3} نفر</p>
+                <p className="text-gray-900">{levelCounts.high ?? 0} نفر</p>
                 <p className="text-gray-500 text-sm">سطح بالا</p>
               </div>
             </div>
